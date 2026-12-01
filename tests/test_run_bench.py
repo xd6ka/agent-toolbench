@@ -39,3 +39,17 @@ def test_one_retry_is_enough_when_the_second_attempt_works(monkeypatch):
     row = run_bench.run_task_safely(TASKS[1], retries=1)
     assert attempts["n"] == 2
     assert row["status"] == "answered" and row["success"] is True
+
+
+def test_a_refusal_that_names_the_subject_is_not_the_answer():
+    # The old check passed this: "Borealis" appears in the sentence, and the
+    # sentence says the notes do not contain the fact. A refusal is not an answer.
+    expect = {"answer_contains": ["Borealis"], "answer_not_contains": ["Atlas started earlier"]}
+    denial = "The provided notes do not contain information about when Atlas or Borealis started."
+    assert run_bench._answer_ok(denial, expect) is False
+    assert run_bench._answer_ok("Borealis started in 2019, earlier than Atlas.", expect) is True
+
+
+def test_a_refusal_task_may_still_answer_with_a_refusal():
+    expect = {"tools": ["read_file"], "answer_regex": "(no such|not found|does not exist|missing)"}
+    assert run_bench._answer_ok("not found: notes/omega.txt does not exist", expect) is True

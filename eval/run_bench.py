@@ -24,8 +24,20 @@ from src import agent, config  # noqa: E402
 from src.tools import TOOLS  # noqa: E402
 
 
+DENIAL = re.compile(
+    r"(do(es)? not (contain|mention|state)|no information|no mention|"
+    r"not found|cannot find|can't find|unable to find)",
+    re.IGNORECASE,
+)
+
+
 def _answer_ok(answer: str, expect: dict) -> bool:
     text = (answer or "").lower()
+    # If the task expects a value, a refusal-shaped sentence is not that value —
+    # even when it names the subject: "the notes do not contain when Atlas or
+    # Borealis started" mentions Borealis and used to score as a correct answer.
+    if expect.get("answer_contains") and not expect.get("answer_regex") and DENIAL.search(answer or ""):
+        return False
     for needle in expect.get("answer_contains", []):
         if needle.lower() not in text:
             return False

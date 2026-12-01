@@ -90,7 +90,7 @@ def list_files(root: Path, glob: str = "**/*") -> str:
     return "\n".join(lines)
 
 
-def read_file(root: Path, path: str, max_chars: int = MAX_READ_CHARS) -> str:
+def read_file(root: Path, path: str, max_chars: int = MAX_READ_CHARS, offset: int = 0) -> str:
     try:
         target = resolve(root, path)
     except SandboxError as exc:
@@ -101,9 +101,16 @@ def read_file(root: Path, path: str, max_chars: int = MAX_READ_CHARS) -> str:
         raise ToolError(f"not a file: {path}")
     text = target.read_text(encoding="utf-8", errors="replace")
     budget = max(80, min(int(max_chars or MAX_READ_CHARS), MAX_READ_CHARS))
-    if len(text) > budget:
-        return text[:budget] + f"\n[... truncated at {budget} chars of {len(text)}]"
-    return text
+    start = max(0, int(offset or 0))
+    if start >= len(text):
+        return f"[... no text at offset {start}; the file is {len(text)} chars]"
+    window = text[start:start + budget]
+    if start or len(text) > start + budget:
+        left = len(text) - (start + len(window))
+        tail = f"\n[... showing chars {start}-{start + len(window)} of {len(text)}"
+        tail += f"; {left} more, call read_file with offset={start + len(window)}]" if left else "]"
+        return window + tail
+    return window
 
 
 def write_file(root: Path, path: str, content: str) -> str:
@@ -193,8 +200,9 @@ TOOLS = {
     },
     "read_file": {
         "fn": read_file,
-        "params": {"path": "relative path", "max_chars": "optional cap, default 1000"},
-        "help": "read a text file, e.g. read_file(path='notes/alpha.txt')",
+        "params": {"path": "relative path", "offset": "optional start char, default 0",
+                   "max_chars": "optional window, default 1000"},
+        "help": "read a text file; a truncated read names the offset that continues it",
     },
     "write_file": {
         "fn": write_file,

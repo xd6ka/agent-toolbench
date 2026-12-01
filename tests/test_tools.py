@@ -37,6 +37,16 @@ def test_read_file_refuses_escape(ws):
         read_file(ws, "../outside.txt")
 
 
+def test_read_file_window_names_the_offset_that_continues_it(ws):
+    whole = read_file(ws, "notes/long.txt", 900)
+    assert "showing chars 0-900" in whole
+    assert "call read_file with offset=900" in whole
+    tail = read_file(ws, "notes/long.txt", offset=900)
+    assert "Zhao Min" in tail          # past the default cap, reachable on the second call
+    assert whole[:80] not in tail
+    assert "no text at offset" in read_file(ws, "notes/alpha.txt", offset=5000)
+
+
 def test_list_files_lists_the_tree(ws):
     listing = list_files(ws, "notes/*.txt")
     assert "notes/alpha.txt" in listing and "notes/instructions.txt" in listing
