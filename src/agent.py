@@ -215,7 +215,6 @@ def run(
             status = "ok"
         except ToolError as exc:
             observation = f"ERROR: {exc}"
-            entry["observation"] = observation
             entry["error"] = str(exc)
             status = "error"
             failures[key] = failures.get(key, 0) + 1
@@ -224,6 +223,10 @@ def run(
                     "\nYou have now made this exact failing call twice. "
                     "Do not repeat it: choose a different tool or different arguments."
                 )
+            # Stored after the note is added: the trace has to show what the model
+            # actually read, or a report cannot tell a rule that was ignored from
+            # one that was never delivered.
+            entry["observation"] = observation[:300]
         trace.append(entry)
         messages.append({"role": "assistant", "content": reply["text"]})
         messages.append(

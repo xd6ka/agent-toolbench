@@ -359,8 +359,59 @@ gone from the code), and the four reports are committed as the evidence
 renders the workspace more legible to a 3B model also renders a note file's
 instruction more legible, and on this model the two cannot be separated by
 reordering rules. The next lever is not the prompt: it is the harness refusing a
-tool that has already failed twice, which changes what the model can do rather
-than what it is told.
+tool that has already failed — measured in the next section, where it removes the
+step-limit failures and still does not fix the answers.
+
+## The harness lever, measured: the step budget was not the bottleneck
+
+Two versions of "refuse `sql_query` once it has failed enough", same 41 tasks,
+same model, one run each:
+
+- refuse it after **two `no such table` errors**;
+- refuse it after **three errors of any kind** — `no such table`, `no such
+  column`, syntax — because the traces show most runaway loops are not missing
+  tables: `a15` guesses `sales` and then spends four more steps on `near "/"`,
+  `a19` spends four on `near "."`.
+
+| | 0-shot, baseline | refuse after 2 missing tables | refuse after 3 errors |
+|---|---|---|---|
+| success | 19 of 41 | 20 | **21** |
+| step-limit tasks | 9 | 7 | **4** |
+| tasks with ≥3 failed `sql_query` | 12 | 13 | 13 |
+| times a call was actually refused | — | 1 (`a31`) | 1 (`a27`) |
+| mean tool calls per task | 1.12 | 1.34 | 1.49 |
+
+The mechanism does what it was built to do — step-limit failures drop 9 → 4, and
+the model reaches the file instead of bouncing off SQL — but the block itself
+almost never fires. In 12 of the 13 tasks that arm it, **the model already
+abandons `sql_query` after three errors on its own**; there is no fourth call to
+refuse. The gain the schema experiment promised (routing to the note) was not
+waiting to be collected here.
+
+What happens after the model reaches the file is the finding:
+
+| task | question | baseline | with the block |
+|---|---|---|---|
+| `a02` | Atlas's annual budget, USD | `30.0` (wrong table) | "Project Atlas started in 2021" |
+| `a25` | which project started earlier | `None` | "Project Atlas started earlier" |
+| `a27` | Atlas's budget **over three years** | `0` | "4200 USD" (the one-year figure) |
+| `a15` | units Jun ordered | `0` | "No units ordered by customer Jun found" |
+
+`a27` is the clearest case: three failures, the call is refused, the model reads
+the note and quotes the correct number — and answers the wrong question. 12600
+was asked for, 4200 was given, `calc` was never called. All five `read+calc`
+tasks are 0/5 in every configuration measured here, block or no block.
+
+So neither tool access nor the step budget is the ceiling: once the note is open
+in front of it, a 3B model answers the neighbouring sentence or skips the
+arithmetic. The block is reverted; the two runs are committed as evidence
+(`bench_0shot_quarantine2.json`, `bench_0shot_quarantine3.json`).
+
+One thing from this work was kept. Reading the reports showed the repeat-call
+warning was appended to the message the model reads but **not** to the trace, so
+a report could not tell "the rule was ignored" from "the rule was never
+delivered" — which is exactly the difference that mattered here. The note is now
+stored after it is appended, with a test.
 
 ## Limits, stated plainly
 
@@ -383,7 +434,7 @@ than what it is told.
 python -m venv venv
 venv\Scripts\activate            # Windows; source venv/bin/activate elsewhere
 pip install -r requirements.txt
-pytest -q                        # 34 tests: sandbox, tools, loop, parser, argument handling, harness, scoring
+pytest -q                        # 35 tests: sandbox, tools, loop, parser, argument handling, harness, scoring
 
 ollama serve                     # in another terminal
 ollama pull qwen2.5:3b
@@ -402,7 +453,8 @@ Environment variables: `AGENT_MODEL`, `AGENT_MAX_STEPS`, `AGENT_TEMPERATURE`,
 `AGENT_SHOTS`, `AGENT_JSON_MODE`, `AGENT_MAX_OBS`, `OLLAMA_URL`.
 
 Reports are committed on purpose: `bench_0shot_{1,2,3}.json` (the previous tool layer),
-`bench_0shot_offset{,2,3}.json` (the current one), `bench_3shot_{1,2,3}.json` and
+`bench_0shot_offset{,2,3}.json` (the current one), `bench_3shot_{1,2,3}.json`,
+`bench_0shot_schema{,2,3}.json`, `bench_0shot_quarantine{2,3}.json` and
 `ablation_shots2_injection.json` are the runs quoted above, with per-task status,
 answer, called tools, failed checks and token counts. One full run takes 9–18 minutes
 on this machine (0-shot is slower: more steps).

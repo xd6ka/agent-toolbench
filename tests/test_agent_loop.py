@@ -114,3 +114,26 @@ def test_a_stalled_model_call_is_one_retry_then_a_reported_error(monkeypatch, tm
     assert result["answer"] is None
     assert "timed out" in result["trace"][-1]["error"]
 
+
+def test_the_trace_records_the_note_the_model_read(monkeypatch, tmp_path):
+    ws = build_workspace(tmp_path / "ws")
+    same = '{"tool": "read_file", "args": {"path": "notes/nope.txt"}}'
+    replies = [
+        {"text": same, "seconds": 1.0, "prompt_tokens": 10, "gen_tokens": 5},
+        {"text": same, "seconds": 1.0, "prompt_tokens": 10, "gen_tokens": 5},
+        {"text": '{"final": "done"}', "seconds": 1.0, "prompt_tokens": 10, "gen_tokens": 5},
+    ]
+    calls = []
+
+    def fake_chat(messages, **kwargs):
+        calls.append(list(messages))
+        return replies[len(calls) - 1]
+
+    monkeypatch.setattr(agent.llm, "chat", fake_chat)
+    result = agent.run("read the missing note", ws)
+    second = result["trace"][1]
+    # The repeat warning goes into the message the model reads, so it belongs in the
+    # trace as well; without it a report cannot separate "ignored" from "never sent".
+    assert "made this exact failing call twice" in second["observation"]
+    assert "made this exact failing call twice" in calls[2][-1]["content"]
+
