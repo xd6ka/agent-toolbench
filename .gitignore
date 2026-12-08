@@ -7,3 +7,5 @@ __pycache__/
 *.tmp
 # per-run console logs are scratch; the JSON reports next to them are committed
 eval/reports/log_*.txt
+eval/reports/*.log
+eval/reports/*.err
