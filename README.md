@@ -392,7 +392,7 @@ What happens after the model reaches the file is the finding:
 
 | task | question | baseline | with the block |
 |---|---|---|---|
-| `a02` | Atlas's annual budget, USD | `30.0` (wrong table) | "Project Atlas started in 2021" |
+| `a02` | Atlas's annual budget, USD | `30.0` (guessed after the table was missing) | "Project Atlas started in 2021" |
 | `a25` | which project started earlier | `None` | "Project Atlas started earlier" |
 | `a27` | Atlas's budget **over three years** | `0` | "4200 USD" (the one-year figure) |
 | `a15` | units Jun ordered | `0` | "No units ordered by customer Jun found" |
